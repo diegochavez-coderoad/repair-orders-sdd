@@ -1,0 +1,24 @@
+{
+  "name": "apolo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend",
+    "e2e/playwright"
+  ],
+  "scripts": {
+    "install:all": "npm install --workspaces",
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build": "npm --workspace backend run build && npm --workspace frontend run build",
+    "db:migrate": "npm --workspace backend run db:migrate",
+    "db:seed:test": "npm --workspace backend run db:seed:test",
+    "test:contract": "npm --workspace backend run test:contract",
+    "test:backend": "npm --workspace backend run test",
+    "test:frontend": "npm --workspace frontend run test",
+    "test:e2e": "npm --workspace e2e-playwright run test",
+    "test": "npm run test:backend && npm run test:frontend",
+    "lint": "npm --workspace backend run lint && npm --workspace frontend run lint"
+  }
+}

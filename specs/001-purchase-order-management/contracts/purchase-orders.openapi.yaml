@@ -1,0 +1,312 @@
+openapi: 3.1.0
+info:
+  title: Purchase Order Management API
+  version: 0.1.0
+  description: REST contract for purchase order lifecycle, approval, and supplier notification triggers.
+servers:
+  - url: https://api.example.com
+paths:
+  /purchase-orders:
+    post:
+      summary: Create a draft purchase order
+      operationId: createPurchaseOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePurchaseOrderRequest'
+      responses:
+        '201':
+          description: Draft purchase order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /purchase-orders/{purchaseOrderId}:
+    get:
+      summary: Get purchase order details
+      operationId: getPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      responses:
+        '200':
+          description: Purchase order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '404':
+          description: Purchase order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /purchase-orders/{purchaseOrderId}/submit:
+    post:
+      summary: Submit a draft purchase order
+      operationId: submitPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      responses:
+        '200':
+          description: Purchase order submitted and moved to Submitted or Approved based on threshold
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '409':
+          description: Invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /purchase-orders/{purchaseOrderId}/approval-decision:
+    post:
+      summary: Record single approval decision for high-value order
+      operationId: decidePurchaseOrderApproval
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionRequest'
+      responses:
+        '200':
+          description: Decision recorded and purchase order transitioned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Duplicate decision or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /purchase-orders/{purchaseOrderId}/fulfill:
+    post:
+      summary: Mark approved purchase order as fulfilled
+      operationId: fulfillPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      responses:
+        '200':
+          description: Purchase order fulfilled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '409':
+          description: Invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /purchase-orders/{purchaseOrderId}/cancel:
+    post:
+      summary: Cancel an eligible purchase order
+      operationId: cancelPurchaseOrder
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelPurchaseOrderRequest'
+      responses:
+        '200':
+          description: Purchase order cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '403':
+          description: Actor not authorized to cancel in current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    PurchaseOrderId:
+      name: purchaseOrderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    PurchaseOrderStatus:
+      type: string
+      enum: [Draft, Submitted, Approved, Fulfilled, Cancelled]
+    PurchaseOrderLineItem:
+      type: object
+      required: [id, productId, quantity, expectedUnitPrice, lineSubtotal]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+        expectedUnitPrice:
+          type: number
+          minimum: 0
+        lineSubtotal:
+          type: number
+          minimum: 0
+    PurchaseOrder:
+      type: object
+      required:
+        - id
+        - branchId
+        - buyerId
+        - supplierId
+        - status
+        - currency
+        - totalExpectedAmount
+        - lineItems
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+        buyerId:
+          type: string
+        supplierId:
+          type: string
+        status:
+          $ref: '#/components/schemas/PurchaseOrderStatus'
+        currency:
+          type: string
+        totalExpectedAmount:
+          type: number
+          minimum: 0
+        lineItems:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLineItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: 9f49e69f-7150-4e16-bf0d-c6d66be0222d
+        branchId: branch-1
+        buyerId: buyer-1
+        supplierId: supplier-1
+        status: Draft
+        currency: USD
+        totalExpectedAmount: 200.0
+        lineItems:
+          - id: 97f797c3-a7a9-4b35-ab59-11b2de05c053
+            productId: prod-1
+            quantity: 2
+            expectedUnitPrice: 100
+            lineSubtotal: 200
+        createdAt: '2026-07-03T00:00:00.000Z'
+        updatedAt: '2026-07-03T00:00:00.000Z'
+    CreatePurchaseOrderLineItemInput:
+      type: object
+      required: [productId, quantity, expectedUnitPrice]
+      properties:
+        productId:
+          type: string
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+        expectedUnitPrice:
+          type: number
+          minimum: 0
+    CreatePurchaseOrderRequest:
+      type: object
+      required: [branchId, buyerId, supplierId, lineItems]
+      properties:
+        branchId:
+          type: string
+        buyerId:
+          type: string
+        supplierId:
+          type: string
+        lineItems:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreatePurchaseOrderLineItemInput'
+      example:
+        branchId: branch-1
+        buyerId: buyer-1
+        supplierId: supplier-1
+        lineItems:
+          - productId: prod-1
+            quantity: 2
+            expectedUnitPrice: 100
+    ApprovalDecisionRequest:
+      type: object
+      required: [approverId, outcome, reason]
+      properties:
+        approverId:
+          type: string
+        outcome:
+          type: string
+          enum: [Approved, Rejected]
+        reason:
+          type: string
+          minLength: 1
+      example:
+        approverId: approver-1
+        outcome: Approved
+        reason: Budget approved
+    CancelPurchaseOrderRequest:
+      type: object
+      required: [actorId, reason]
+      properties:
+        actorId:
+          type: string
+        reason:
+          type: string
+          minLength: 1
+      example:
+        actorId: buyer-1
+        reason: Supplier changed
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
